@@ -174,7 +174,7 @@ For hard input errors (missing subject/body, invalid args), always exit non-zero
 ## Install & Skill Integration
 
 ### Recommended local install
-- Keep the repo anywhere convenient for development (e.g., `~/Documents/Projects/email-alerts`).
+- Keep the repo anywhere convenient for development (e.g., `~/Developer/Projects/email-alerts`).
 - Provide a stable executable path for automations/skills by symlinking:
   - `~/.agent/bin/email-alert` → `<repo>/bin/email-alert`
   - (Optionally also) `~/.local/bin/email-alert` if you prefer that on `PATH`.
