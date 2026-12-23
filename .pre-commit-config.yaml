@@ -1,4 +1,4 @@
-# Pre-commit hooks — mirror .github/workflows/ci.yml (CI parity).
+# Pre-commit hooks — the project's only gate (there is no remote CI).
 # Install:  bash scripts/install-git-hooks.sh
 # Hooks run via `uvx` (no project venv; the tool is stdlib-only at runtime).
 repos:
@@ -22,6 +22,12 @@ repos:
         language: system
         pass_filenames: false
         args: ["email_alert", "tests", "vulture_whitelist.py"]
+      - id: pytest-py39
+        name: pytest (Python 3.9, the launchd system interpreter)
+        entry: uvx --python 3.9 pytest -q
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
       - id: pytest
         name: pytest (full suite)
         entry: uvx pytest -q

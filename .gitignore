@@ -17,6 +17,7 @@ sent.log
 rate_limit.log
 email-alert.log
 email-alert.log.*
+.logs/
 
 HISTORY.md
 TASKS.md
