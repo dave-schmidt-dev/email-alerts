@@ -18,12 +18,12 @@ rationale: Duplicate suppression and rate policy prevent repeated notifications;
 
 ### INV-3 — SMTP credentials and queued message bodies stay private
 area: ["email_alert/config.py", "email_alert/smtp_gmail.py", "email_alert/state.py"]
-gate_test: manual: inspect credential consumption, logging and state-directory handling without reading secret values or sending mail; automated complete privacy coverage is not implemented
+gate_test: tests/test_smtp_privacy.py
 threshold: 3
-rationale: Routine diagnostics must not expose credentials or full private queued message bodies.
+rationale: Routine diagnostics must not expose credentials or full private queued message bodies. The gate covers terminal output, the log file and queued error text with a fake transport; state-directory permissions remain a manual inspection.
 
 ### INV-4 — Flush and SMTP waits expose progress and terminal errors
 area: ["email_alert/app.py", "email_alert/smtp_gmail.py", "email_alert/cli.py"]
-gate_test: manual: verify visible flush/admission/connection progress and bounded terminal failure with fake transport; complete automated progress coverage is not implemented
+gate_test: tests/test_smtp_privacy.py
 threshold: 3
-rationale: Automation callers must be able to distinguish active sending, queued work and failed SMTP operations.
+rationale: Automation callers must be able to distinguish active sending, queued work and failed SMTP operations. The gate covers lock waits, delayed connections and terminal errors; queue-flush progress lines remain a manual inspection.

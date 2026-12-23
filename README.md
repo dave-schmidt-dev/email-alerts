@@ -104,16 +104,22 @@ Designed for macOS/Linux. Windows support is untested (the lock implementation i
 ## Troubleshooting
 
 - Gmail requires an app password (not your normal Gmail password).
-- If sends fail, check `${EMAIL_ALERT_STATE_DIR}/email-alert.log`.
+- If sends fail, check `${EMAIL_ALERT_STATE_DIR}/email-alert.log`. SMTP rejections show only the
+  reply code and enhanced status code (for example `550 5.7.1`), because a server's reply text
+  can quote the message.
+- `state: waiting for another email-alert process to finish` means another send holds the lock.
 - If sends time out on port 587, your network may be blocking outbound SMTP. The tool will learn which port works and cache it in `${EMAIL_ALERT_STATE_DIR}/smtp_state.json`, but you can also force it by setting `EMAIL_ALERT_SMTP_PORTS=465` (or `465,587`) and retry.
 
 ## Development
 
 Packaging: `pyproject.toml` (hatchling), `requires-python = ">=3.9"`. The project is
-stdlib-only — no runtime dependencies. Pinned dev interpreter: `.python-version` = 3.9
-(the launchd/system floor), so 3.10-only syntax is caught locally.
+stdlib-only — no runtime dependencies. The dev interpreter is `.python-version` = 3.14, but
+launchd callers run `bin/email-alert` under macOS system Python 3.9, so the code must stay
+3.9-compatible. `tests/test_system_python.py` runs the launcher under `/usr/bin/python3`, and
+the pre-push hook runs the full suite on Python 3.9 as well as on the dev interpreter.
 
-Tooling (run via `uvx`, no project venv needed):
+`uv sync` creates a venv with pytest, so `uv run pytest -q` works from a clean checkout.
+The hooks use `uvx` and need no venv:
 
 ```bash
 uvx pytest -q            # tests (migrated to pytest)

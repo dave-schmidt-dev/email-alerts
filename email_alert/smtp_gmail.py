@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import smtplib
 import ssl
 import time
@@ -13,6 +14,7 @@ from email_alert.state import atomic_write_text, read_text
 
 _SMTP_STATE_FILENAME = "smtp_state.json"
 _AVOID_TIMEOUT_SECONDS = 3600
+_ENHANCED_STATUS = re.compile(r"[245]\.\d{1,3}\.\d{1,3}\b")
 
 
 def _smtp_state_path(config: Config) -> Path:
@@ -42,6 +44,26 @@ def _is_timeout_error(err: BaseException) -> bool:
         return True
     msg = str(err).lower()
     return "timed out" in msg or "timeout" in msg
+
+
+def _reply_status(code: object, reply: object) -> str:
+    text = reply.decode("ascii", errors="replace") if isinstance(reply, bytes) else str(reply)
+    enhanced = _ENHANCED_STATUS.match(text)
+    return f"{code} {enhanced.group()}" if enhanced else str(code)
+
+
+def _describe_smtp_error(err: smtplib.SMTPException) -> str:
+    """Describe an SMTP failure without the server's reply text.
+
+    A reply can quote the message or the login attempt, and this text reaches the
+    log and the queue, so only the reply code and enhanced status code are kept.
+    """
+    if isinstance(err, smtplib.SMTPResponseException):
+        return _reply_status(err.smtp_code, err.smtp_error)
+    if isinstance(err, smtplib.SMTPRecipientsRefused):
+        statuses = {_reply_status(code, reply) for code, reply in err.recipients.values()}
+        return f"recipient refused: {', '.join(sorted(statuses))}"
+    return str(err)
 
 
 def _compute_ports_to_try(config: Config, now: float) -> list[int]:
@@ -157,11 +179,13 @@ def send_via_gmail_smtp(config: Config, message: Message) -> tuple[bool, str | N
             except smtplib.SMTPAuthenticationError:
                 return (False, "SMTP auth failed (check Gmail app password)")
             except smtplib.SMTPConnectError as e:
-                last_error = f"SMTP connect failed on {config.smtp_host}:{port}: {e}"
-                logger.info("smtp: failed host=%s port=%s (%s)", config.smtp_host, port, e)
+                reason = _describe_smtp_error(e)
+                last_error = f"SMTP connect failed on {config.smtp_host}:{port}: {reason}"
+                logger.info("smtp: failed host=%s port=%s (%s)", config.smtp_host, port, reason)
             except smtplib.SMTPException as e:
-                last_error = f"SMTP error on {config.smtp_host}:{port}: {e}"
-                logger.info("smtp: failed host=%s port=%s (%s)", config.smtp_host, port, e)
+                reason = _describe_smtp_error(e)
+                last_error = f"SMTP error on {config.smtp_host}:{port}: {reason}"
+                logger.info("smtp: failed host=%s port=%s (%s)", config.smtp_host, port, reason)
             except OSError as e:
                 last_error = f"Network/OS error on {config.smtp_host}:{port}: {e}"
                 logger.info("smtp: failed host=%s port=%s (%s)", config.smtp_host, port, e)
@@ -172,8 +196,8 @@ def send_via_gmail_smtp(config: Config, message: Message) -> tuple[bool, str | N
     except smtplib.SMTPAuthenticationError:
         return (False, "SMTP auth failed (check Gmail app password)")
     except smtplib.SMTPConnectError as e:
-        return (False, f"SMTP connect failed: {e}")
+        return (False, f"SMTP connect failed: {_describe_smtp_error(e)}")
     except smtplib.SMTPException as e:
-        return (False, f"SMTP error: {e}")
+        return (False, f"SMTP error: {_describe_smtp_error(e)}")
     except OSError as e:
         return (False, f"Network/OS error: {e}")

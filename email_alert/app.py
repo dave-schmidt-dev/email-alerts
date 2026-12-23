@@ -185,7 +185,10 @@ def process_message(
     now = time.time()
     p = _paths_for_config(config)
 
-    with state_lock(config.state_dir):
+    def log_wait() -> None:
+        log("state: waiting for another email-alert process to finish")
+
+    with state_lock(config.state_dir, on_wait=log_wait):
         if not config.e2e_test:
             flush_queue(
                 config=config,
